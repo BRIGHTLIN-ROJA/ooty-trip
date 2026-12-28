@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ooty Trip 2027 | Expense Tracker</title>
+<style>
+:root{color-scheme:light;--bg:#eef4ee;--card:#fff;--ink:#14291f;--mute:#54695d;--line:#cfded2;--tea:#1f6b45;--on:#fff;--bad:#b3362c;--sky:#bcd9dc;--h1:#6f9a8c;--h2:#2f7a50;--h3:#154a32}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1b16;--card:#172820;--ink:#e6f1e9;--mute:#9db5a7;--line:#2c4438;--tea:#7ccf9b;--on:#0b1a12;--bad:#ff8d82;--sky:#17313a;--h1:#27504a;--h2:#1d4b33;--h3:#12301f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{position:relative;background:var(--sky);padding:28px 16px 90px;text-align:center;overflow:hidden}
+header h1,header p{position:relative;z-index:1;margin:0}
+h1,h2{font-family:Georgia,serif}
+h1{font-size:2rem}h2{margin:0 0 10px;font-size:1.25rem}h3{margin:14px 0 6px;font-size:1rem}
+.hill{position:absolute;inset:auto 0 0;height:90px}
+.a{background:var(--h1);clip-path:polygon(0 60%,18% 10%,35% 55%,62% 0,82% 45%,100% 15%,100% 100%,0 100%)}
+.b{background:var(--h2);height:52px;clip-path:polygon(0 30%,25% 70%,50% 15%,78% 75%,100% 25%,100% 100%,0 100%)}
+.c{height:26px;background:repeating-linear-gradient(105deg,var(--h3) 0 14px,var(--h2) 14px 19px)}
+main{max-width:1000px;margin:auto;padding:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.grid{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.stat{border-left:4px solid var(--tea);padding:4px 10px}
+.stat b{display:block;font-size:1.35rem}
+label{display:block;font-size:.85rem;color:var(--mute)}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;max-width:100%}
+input:not([type=checkbox]),select{width:100%}
+button{cursor:pointer}
+button.main{background:var(--tea);color:var(--on);border-color:var(--tea);font-weight:600}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.chk{display:inline-flex;gap:5px;align-items:center;color:var(--ink)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+.num{text-align:right;white-space:nowrap}
+.bad{color:var(--bad)}.good{color:var(--tea)}.mute{color:var(--mute)}
+.bar{height:6px;background:var(--line);border-radius:4px}.bar i{display:block;height:100%;background:var(--tea);border-radius:4px}
+dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;max-width:320px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ooty Trip 2027</h1>
+  <p>Shared expenses for our days in the Nilgiris</p>
+  <div class="hill a"></div><div class="hill b"></div><div class="hill c"></div>
+</header>
+<main>
+<section>
+  <p id="sync" role="status">Connecting…</p>
+  <button id="share">Copy trip link</button>
+</section>
+
+<section>
+  <h2>Dashboard</h2>
+  <div class="grid" id="stats"></div>
+  <div class="row"><label for="budget">Total budget (₹)</label></div>
+  <input id="budget" type="number" min="0" step="0.01" inputmode="decimal">
+  <h3>By category</h3><div id="cats"></div>
+  <h3>Expense share per person</h3><div id="shares"></div>
+</section>
+
+<section>
+  <h2>Travellers</h2>
+  <div class="grid" id="people"></div>
+  <div class="row"><button id="addPerson">Add traveller</button></div>
+</section>
+
+<section>
+  <h2 id="formTitle">Add expense</h2>
+  <form id="form" novalidate>
+    <div class="grid">
+      <label>Description<input id="desc" maxlength="80"></label>
+      <label>Amount (₹)<input id="amt" type="number" step="0.01" inputmode="decimal"></label>
+      <label>Date<input id="date" type="date"></label>
+      <label>Category<select id="cat"></select></label>
+      <label>Paid by<select id="payer"></select></label>
+      <label>Split type<select id="split">
+        <option value="all">Equally among everyone</option>
+        <option value="some">Selected travellers only</option>
+      </select></label>
+    </div>
+    <div class="row" id="among" hidden></div>
+    <p class="bad" id="error" role="alert"></p>
+    <div class="row">
+      <button class="main" id="save">Add expense</button>
+      <button type="button" id="cancel" hidden>Cancel edit</button>
+    </div>
+  </form>
+</section>
+
+<section>
+  <h2>Expense history</h2>
+  <div class="grid">
+    <label>Category<select id="fCat"></select></label>
+    <label>From<input type="date" id="from"></label>
+    <label>To<input type="date" id="to"></label>
+  </div>
+  <div class="row"><button id="clearF">Clear filters</button><span id="count" class="mute"></span></div>
+  <div class="scroll"><table>
+    <thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Paid by</th><th class="num">Amount</th><th>Split</th><th>Actions</th></tr></thead>
+    <tbody id="history"></tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Traveller summary</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Name</th><th class="num">Paid</th><th class="num">Share</th><th>Balance</th></tr></thead>
+    <tbody id="summary"></tbody>
+  </table></div>
+</section>
+
+<section><h2>Settlement</h2><div id="settle"></div></section>
+
+<section>
+  <h2>Data</h2>
+  <p class="mute">Saved on this phone and synced to the shared trip. Back up now and then.</p>
+  <div class="row">
+    <button id="csv">Export CSV</button>
+    <button id="backup">Backup JSON</button>
+    <button id="restore">Restore JSON</button>
+    <input type="file" id="file" accept=".json,application/json" hidden>
+    <button id="reset" class="bad">Reset trip</button>
+  </div>
+  <p id="msg" role="status"></p>
+</section>
+</main>
+<dialog id="dlg"><form method="dialog"><p id="ask"></p>
+  <div class="row"><button value="no">Cancel</button><button value="yes" class="main">Confirm</button></div>
+</form></dialog>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// Paste your Firebase web app config here (all four values are needed).
+const CONFIG = {
+  apiKey: 'AIzaSyBNyOpt2fs6lBceHsEQ1lkYxlL1JYokHxQ',
+  authDomain: 'trip-expense-tracker-1340f.firebaseapp.com',
+  databaseURL: 'https://trip-expense-tracker-1340f-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'trip-expense-tracker-1340f'
+};
+const KEY = 'ootyTrip2027';
+const CATS = ['Hotel / Resort Stay','Own Car / Transport','Petrol / Diesel','Food & Drinks','Sightseeing','Parking','Entry Tickets','Shopping','Other Expenses'];
+const $ = id => document.getElementById(id);
+const fmt = p => new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(p/100);
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset()*60000).toISOString().slice(0,10); };
+
+// Money is stored in paise (whole numbers) to avoid rounding errors.
+const fresh = () => ({ budget:0, expenses:[],
+  people: ['Bright','Sai','Kishore','Soundarya','Person 5'].map((name,i) => ({id:'p'+i, name})) });
+
+function valid(s){
+  if(!s || !Number.isInteger(s.budget) || s.budget < 0 || !Array.isArray(s.people) || !Array.isArray(s.expenses)) return false;
+  if(!s.people.length || s.people.length > 12) return false;
+  if(!s.people.every(p => p && /^\w+$/.test(p.id) && typeof p.name === 'string')) return false;
+  const ids = new Set(s.people.map(p => p.id));
+  return s.expenses.every(e => e && /^\w+$/.test(e.id) && typeof e.desc === 'string' && Number.isInteger(e.amt) && e.amt > 0
+    && /^\d{4}-\d\d-\d\d$/.test(e.date) && CATS.includes(e.cat) && ids.has(e.payer)
+    && Array.isArray(e.among) && e.among.length && e.among.every(i => ids.has(i)));
+}
+
+// The trip code in the link decides which shared trip this phone sees.
+let code = location.hash.slice(1);
+if(!/^[a-z0-9]{16,}$/.test(code)){
+  try { code = localStorage.getItem(KEY+':code'); } catch { code = null; }
+  if(!code) code = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2,'0')).join('');
+  history.replaceState(null, '', '#' + code);
+}
+window.onhashchange = () => location.reload();
+const LOCAL = KEY + ':' + code;
+let pending = {}, ref = null;
+
+let state = fresh(), editing = null, canSave = true;
+try {
+  localStorage.setItem(KEY+':code', code);
+  pending = JSON.parse(localStorage.getItem(LOCAL+':pending')) || {};
+  const raw = localStorage.getItem(LOCAL) || localStorage.getItem(KEY);
+  if(raw){
+    const s = JSON.parse(raw);
+    if(!valid(s)) throw 0;
+    s.expenses = s.expenses.filter(e => !e.demo);
+    state = s;
+  }
+} catch {
+  canSave = false;
+  $('msg').textContent = 'Saved data could not be read, so changes are not being saved. Restore a backup or reset.';
+  $('msg').className = 'bad';
+}
+
+// Each expense and traveller syncs separately, so two people adding at once don't overwrite each other.
+function flatten(s){
+  const f = {budget:s.budget};
+  s.people.forEach(p => f['people/'+p.id] = p);
+  s.expenses.forEach(e => f['expenses/'+e.id] = e);
+  return f;
+}
+let last = JSON.parse(JSON.stringify(flatten(state)));
+
+function store(){
+  if(!canSave) return;
+  try {
+    localStorage.setItem(LOCAL, JSON.stringify(state));
+    localStorage.setItem(LOCAL+':pending', JSON.stringify(pending));
+  } catch { $('msg').textContent = 'This browser is blocking storage. Download a JSON backup.'; }
+}
+
+function save(){
+  const now = JSON.parse(JSON.stringify(flatten(state)));
+  new Set([...Object.keys(last), ...Object.keys(now)]).forEach(k => {
+    if(JSON.stringify(last[k]) !== JSON.stringify(now[k])) pending[k] = now[k] ?? null;
+  });
+  last = now;
+  store(); flush();
+}
+
+function showStatus(){
+  if(ref) $('sync').textContent = Object.keys(pending).length ? 'Changes waiting to sync…' : 'Synced with everyone.';
+}
+
+function flush(){
+  showStatus();
+  if(!ref || !Object.keys(pending).length) return;
+  const sent = {...pending};
+  ref.update(sent).then(() => {
+    for(const k in sent) if(JSON.stringify(pending[k]) === JSON.stringify(sent[k])) delete pending[k];
+    store(); showStatus();
+  }).catch(() => $('sync').textContent = 'Sync refused. Check the database rules.');
+}
+
+function receive(remote){
+  if(!remote){ pending = {...flatten(state), ...pending}; return flush(); } // new trip: upload ours
+  const f = {budget:remote.budget || 0};
+  for(const group of ['people','expenses'])
+    for(const id in remote[group] || {}) f[group+'/'+id] = remote[group][id];
+  Object.assign(f, pending); // unsent changes on this phone stay on top
+  const pick = g => Object.keys(f).filter(k => k.startsWith(g) && f[k]).sort().map(k => f[k]);
+  const s = {budget:f.budget, people:pick('people/'), expenses:pick('expenses/')};
+  // If someone removed a traveller who still has expenses, keep a placeholder.
+  s.expenses.forEach(e => [e.payer, ...e.among].forEach(id => {
+    if(!s.people.some(p => p.id === id)) s.people.push({id, name:'Removed traveller'});
+  }));
+  if(!valid(s)) return $('sync').textContent = 'Shared data could not be read.';
+  const sel = checked(), payer = $('payer').value;
+  state = s; canSave = true;
+  last = JSON.parse(JSON.stringify(flatten(state)));
+  store();
+  if(!$('people').contains(document.activeElement)) renderPeople();
+  renderChoices(sel, payer); render(); flush();
+}
+
+async function connect(){
+  if(!CONFIG.apiKey) return $('sync').textContent = 'Sync is off. Add your Firebase config to share this trip.';
+  if(!window.firebase) return $('sync').textContent = 'Offline. Reload when you have signal to sync.';
+  try {
+    firebase.initializeApp(CONFIG);
+    await firebase.auth().signInAnonymously();
+    ref = firebase.database().ref('trips/' + code);
+    ref.on('value', snap => receive(snap.val()), () => $('sync').textContent = 'Access refused. Check the database rules.');
+  } catch { $('sync').textContent = 'Could not connect. Check your signal and config.'; }
+}
+
+$('share').onclick = () => navigator.clipboard.writeText(location.href)
+  .then(() => $('share').textContent = 'Link copied')
+  .catch(() => $('sync').textContent = 'Copy the link from the address bar.');
+const nameOf = id => state.people.find(p => p.id === id).name;
+
+function totals(){
+  const t = {};
+  state.people.forEach(p => t[p.id] = {paid:0, share:0});
+  let extra = 0; // rotates leftover paise fairly
+  state.expenses.forEach(e => {
+    const n = e.among.length, base = Math.floor(e.amt/n), rem = e.amt % n;
+    t[e.payer].paid += e.amt;
+    e.among.forEach((id,i) => t[id].share += base + ((i - extra % n + n) % n < rem ? 1 : 0));
+    extra += rem;
+  });
+  return t;
+}
+
+// Fewest payments: split balances into as many zero-sum groups as possible.
+function settlements(t){
+  const b = state.people.map(p => ({id:p.id, v:t[p.id].paid - t[p.id].share})).filter(x => x.v);
+  const size = 1 << b.length, sum = Array(size).fill(0), best = Array(size).fill(0), pick = [];
+  for(let m=1; m<size; m++){
+    let top = -1;
+    b.forEach((x,i) => {
+      if(!(m & 1<<i)) return;
+      sum[m] = sum[m ^ 1<<i] + x.v;
+      if(best[m ^ 1<<i] > top){ top = best[m ^ 1<<i]; pick[m] = i; }
+    });
+    best[m] = top + (sum[m] === 0 ? 1 : 0);
+  }
+  const out = []; let group = [];
+  for(let m=size-1; m>0; m ^= 1<<pick[m]){
+    group.push({...b[pick[m]]});
+    if(sum[m ^ 1<<pick[m]] === 0){
+      const owe = group.filter(x => x.v < 0), get = group.filter(x => x.v > 0);
+      let i = 0, j = 0;
+      while(i < owe.length && j < get.length){
+        const a = Math.min(-owe[i].v, get[j].v);
+        out.push({from:owe[i].id, to:get[j].id, a});
+        owe[i].v += a; get[j].v -= a;
+        if(!owe[i].v) i++;
+        if(!get[j].v) j++;
+      }
+      group = [];
+    }
+  }
+  return out;
+}
+
+const splitText = e => e.among.length === state.people.length ? 'Everyone' : e.among.map(nameOf).join(', ');
+
+function renderPeople(){
+  $('people').innerHTML = state.people.map((p,i) => `<div><label>Traveller ${i+1}
+    <input data-name="${p.id}" value="${esc(p.name)}" maxlength="30"></label>
+    <button data-remove="${p.id}">Remove</button></div>`).join('');
+}
+
+function renderChoices(selected = state.people.map(p => p.id), payer = $('payer').value){
+  $('payer').innerHTML = state.people.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  if(state.people.some(p => p.id === payer)) $('payer').value = payer;
+  $('among').innerHTML = state.people.map(p => `<label class="chk"><input type="checkbox" value="${p.id}" ${selected.includes(p.id)?'checked':''}>${esc(p.name)}</label>`).join('');
+  $('among').hidden = $('split').value === 'all';
+}
+
+const checked = () => [...$('among').querySelectorAll(':checked')].map(x => x.value);
+
+function render(){
+  const t = totals(), total = state.expenses.reduce((s,e) => s+e.amt, 0), left = state.budget - total;
+  $('stats').innerHTML = [
+    ['Total spent', fmt(total)], ['Budget', fmt(state.budget)],
+    [left < 0 ? 'Over budget by' : 'Remaining budget', fmt(Math.abs(left)), left < 0 ? 'bad' : ''],
+    ['Average per person', fmt(Math.round(total / state.people.length))]
+  ].map(([l,v,c='']) => `<div class="stat ${c}">${l}<b>${v}</b></div>`).join('');
+  if(document.activeElement !== $('budget')) $('budget').value = state.budget ? state.budget/100 : '';
+
+  $('cats').innerHTML = CATS.map(c => {
+    const v = state.expenses.filter(e => e.cat === c).reduce((s,e) => s+e.amt, 0);
+    return `<div class="row"><span style="flex:1">${c}</span><b>${fmt(v)}</b></div><div class="bar"><i style="width:${total ? v/total*100 : 0}%"></i></div>`;
+  }).join('');
+  $('shares').innerHTML = state.people.map(p => `<div class="row"><span style="flex:1">${esc(p.name)}</span><b>${fmt(t[p.id].share)}</b></div>`).join('');
+
+  const list = state.expenses.filter(e => (!$('fCat').value || e.cat === $('fCat').value)
+    && (!$('from').value || e.date >= $('from').value) && (!$('to').value || e.date <= $('to').value))
+    .sort((a,b) => b.date.localeCompare(a.date));
+  $('history').innerHTML = list.map(e => `<tr><td>${e.date.split('-').reverse().join('/')}</td>
+    <td>${esc(e.desc)}</td><td>${e.cat}</td><td>${esc(nameOf(e.payer))}</td>
+    <td class="num">${fmt(e.amt)}</td><td>${esc(splitText(e))}</td>
+    <td class="num"><button data-edit="${e.id}">Edit</button> <button data-del="${e.id}">Delete</button></td></tr>`).join('')
+    || '<tr><td colspan="7" class="mute">No expenses to show. Add one above or clear the filters.</td></tr>';
+  $('count').textContent = `${list.length} shown, ${fmt(list.reduce((s,e) => s+e.amt, 0))}`;
+
+  $('summary').innerHTML = state.people.map(p => {
+    const {paid,share} = t[p.id], d = paid - share;
+    return `<tr><td>${esc(p.name)}</td><td class="num">${fmt(paid)}</td><td class="num">${fmt(share)}</td>
+      <td class="${d < 0 ? 'bad' : 'good'}">${d > 0 ? 'Gets ' + fmt(d) : d < 0 ? 'Owes ' + fmt(-d) : 'Settled'}</td></tr>`;
+  }).join('');
+  $('settle').innerHTML = settlements(t).map(s => `<p><b>${esc(nameOf(s.from))}</b> pays <b>${esc(nameOf(s.to))}</b> <b class="good">${fmt(s.a)}</b></p>`).join('')
+    || '<p class="mute">Everyone is settled. No payments needed.</p>';
+}
+
+function clearForm(){
+  editing = null;
+  $('form').reset();
+  $('date').value = today();
+  $('error').textContent = '';
+  $('cancel').hidden = true;
+  $('formTitle').textContent = 'Add expense';
+  $('save').textContent = 'Add expense';
+  renderChoices();
+}
+function refresh(){ save(); renderPeople(); clearForm(); render(); }
+
+function confirmBox(text, yes){
+  $('ask').textContent = text;
+  $('dlg').returnValue = '';
+  $('dlg').onclose = () => { if($('dlg').returnValue === 'yes') yes(); };
+  $('dlg').showModal();
+}
+
+$('form').onsubmit = ev => {
+  ev.preventDefault();
+  const desc = $('desc').value.trim(), amt = Math.round(Number($('amt').value)*100), date = $('date').value;
+  const among = $('split').value === 'all' ? state.people.map(p => p.id) : checked();
+  const err = !desc ? 'Enter a description.' : !(amt > 0 && amt <= 1e11) ? 'Enter an amount above ₹0.'
+    : !date ? 'Choose a date.' : !among.length ? 'Select at least one traveller to split with.' : '';
+  $('error').textContent = err;
+  if(err) return;
+  const e = {id:editing || uid(), desc, amt, date, cat:$('cat').value, payer:$('payer').value, among};
+  const i = state.expenses.findIndex(x => x.id === editing);
+  if(i < 0) state.expenses.push(e); else state.expenses[i] = e;
+  save(); clearForm(); render();
+};
+$('cancel').onclick = clearForm;
+$('split').onchange = () => $('among').hidden = $('split').value === 'all';
+
+$('history').onclick = ev => {
+  const {edit, del} = ev.target.dataset;
+  if(del) confirmBox('Delete this expense?', () => {
+    state.expenses = state.expenses.filter(e => e.id !== del);
+    save(); if(editing === del) clearForm(); render();
+  });
+  if(!edit) return;
+  const e = state.expenses.find(x => x.id === edit);
+  editing = edit;
+  for(const k of ['desc','date','cat']) $(k).value = e[k];
+  $('amt').value = e.amt/100;
+  $('split').value = e.among.length === state.people.length ? 'all' : 'some';
+  renderChoices(e.among, e.payer);
+  $('formTitle').textContent = 'Edit expense';
+  $('save').textContent = 'Save changes';
+  $('cancel').hidden = false;
+  $('formTitle').scrollIntoView({behavior:'smooth'});
+};
+
+$('people').onchange = ev => {
+  const p = state.people.find(x => x.id === ev.target.dataset.name);
+  if(!p) return;
+  p.name = ev.target.value.trim() || p.name;
+  ev.target.value = p.name;
+  const sel = checked(), payer = $('payer').value;
+  save(); renderChoices(sel, payer); render();
+};
+$('people').onclick = ev => {
+  const id = ev.target.dataset.remove;
+  if(!id) return;
+  const used = state.expenses.some(e => e.payer === id || e.among.includes(id));
+  if(used || state.people.length < 3) return confirmBox(used ? 'This traveller is part of saved expenses. Edit or delete those first.' : 'At least 2 travellers are needed.', () => {});
+  confirmBox(`Remove ${nameOf(id)}?`, () => { state.people = state.people.filter(p => p.id !== id); refresh(); });
+};
+$('addPerson').onclick = () => {
+  if(state.people.length >= 12) return;
+  state.people.push({id:'q'+uid(), name:'New traveller'});
+  refresh();
+};
+
+$('budget').oninput = () => {
+  const v = Math.round(Number($('budget').value)*100);
+  if(v >= 0){ state.budget = v; save(); render(); }
+};
+['fCat','from','to'].forEach(id => $(id).onchange = render);
+$('clearF').onclick = () => { ['fCat','from','to'].forEach(id => $(id).value = ''); render(); };
+
+function download(name, text, type){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], {type}));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('csv').onclick = () => {
+  const cell = v => '"' + String(v).replace(/^[=+\-@]/, "'$&").replace(/"/g,'""') + '"';
+  const rows = [['Date','Description','Category','Paid by','Amount (INR)','Split among'],
+    ...state.expenses.map(e => [e.date, e.desc, e.cat, nameOf(e.payer), (e.amt/100).toFixed(2), e.among.map(nameOf).join('; ')])];
+  download('ooty-expenses.csv', '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n'), 'text/csv');
+};
+$('backup').onclick = () => download(`ooty-backup-${today()}.json`, JSON.stringify(state, null, 2), 'application/json');
+$('restore').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0];
+  $('file').value = '';
+  if(!f) return;
+  try {
+    const s = JSON.parse(await f.text());
+    if(!valid(s)) throw 0;
+    confirmBox('Replace the trip data for EVERYONE with this backup?', () => {
+      s.expenses = s.expenses.filter(e => !e.demo); state = s; canSave = true; $('msg').textContent = 'Backup restored.'; $('msg').className = ''; refresh();
+    });
+  } catch { $('msg').textContent = 'That file is not a valid trip backup.'; }
+};
+$('reset').onclick = () => confirmBox('Delete all expenses, budget and traveller names for EVERYONE? This cannot be undone.', () => {
+  state = fresh(); canSave = true; $('msg').textContent = 'Trip reset.'; $('msg').className = ''; refresh();
+});
+
+
+$('cat').innerHTML = CATS.map(c => `<option>${c}</option>`).join('');
+$('fCat').innerHTML = '<option value="">All categories</option>' + $('cat').innerHTML;
+renderPeople(); clearForm(); render(); connect();
+</script>
+</body>
+</html>
